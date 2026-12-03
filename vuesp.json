@@ -34,11 +34,5 @@
     "docs": "https://github.com/bondrogeen/vuesp.kc868-a16/blob/master/DOCS.md"
   },
   "license": "MIT",
-  "createdWith": "vuesp-create@2.1.0",
-  "createdAt": "2026-12-04T00:00:00.000Z",
-  "template": {
-    "source": "github:bondrogeen/vuesp",
-    "ref": "master",
-    "commit": "7135d48965266cf7dcb552d6ad5608639951e34e"
-  }
+  "ownerVerify": "vuesp-verify-e8fc9f5038082b29e31b49a506006869"
 }
