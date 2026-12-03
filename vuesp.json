@@ -1,0 +1,44 @@
+{
+  "$schema": "https://vuesp.ru/schemas/vuesp.json",
+  "version": 1,
+  "repository": "https://github.com/bondrogeen/vuesp.kc868-a16",
+  "name": "vuesp.kc868-a16",
+  "summary": "KinCony KC868-A16 industrial I/O controller with 16 opto inputs, 16 MOSFET outputs, 4 ADC, Ethernet and Modbus RTU.",
+  "description": "## Vuesp KC868-A16\n\nПрошивка ESP32 для платы KinCony KC868-A16. Шестнадцать оптоизолированных входов и шестнадцать MOSFET-выходов подключены через PCF8574 по I2C. Четыре аналоговых входа 0–5 В, Ethernet LAN8720, RS485 Modbus RTU, разъёмы 433 МГц и локальный веб-интерфейс.\n\nScriptRunner предоставляет функции `input` и `output`, на dashboard есть карточки всех 16 входов, 16 выходов и 4 ADC. Поддерживаются master/slave Modbus с банком регистров, профиль точек, готовые сценарии `boot`, `input_events`, `slave_a16` и стандартные возможности Vuesp: Wi-Fi/Ethernet, LittleFS, GPIO, OTA и диагностика.",
+  "descriptionEn": "## Vuesp KC868-A16\n\nESP32 firmware for the KinCony KC868-A16 board. Sixteen opto-isolated inputs and sixteen MOSFET outputs are handled over I2C through PCF8574. Four 0–5 V analog inputs, LAN8720 Ethernet, RS485 Modbus RTU, 433 MHz connectors and a local web interface.\n\nScriptRunner exposes `input` and `output`, and the dashboard contains cards for all 16 inputs, 16 outputs and 4 ADC channels. Master/slave Modbus with a register bank, point profiles, ready-made `boot`, `input_events` and `slave_a16` scenarios, and the standard Vuesp Wi-Fi/Ethernet, LittleFS, GPIO, OTA and diagnostics features are included.",
+  "logo": "github/images/logo.webp",
+  "cover": "github/images/kc868-a16/board-side.webp",
+  "screenshots": [
+    "github/images/screen/script.webp"
+  ],
+  "platforms": [
+    "ESP32"
+  ],
+  "tags": [
+    "esp32",
+    "io",
+    "kc868",
+    "kincony",
+    "ethernet",
+    "modbus",
+    "mosfet",
+    "adc",
+    "relay",
+    "rs485"
+  ],
+  "firmware": {
+    "version": "6.0.0",
+    "board": "esp32"
+  },
+  "links": {
+    "docs": "https://github.com/bondrogeen/vuesp.kc868-a16/blob/master/DOCS.md"
+  },
+  "license": "MIT",
+  "createdWith": "vuesp-create@2.1.0",
+  "createdAt": "2026-12-04T00:00:00.000Z",
+  "template": {
+    "source": "github:bondrogeen/vuesp",
+    "ref": "master",
+    "commit": "7135d48965266cf7dcb552d6ad5608639951e34e"
+  }
+}

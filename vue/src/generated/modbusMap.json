@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "hardware": {
+    "role": "slave",
+    "rx": 16,
+    "tx": 13,
+    "de": -1,
+    "coils": {
+      "count": 16,
+      "source": "output",
+      "invert": false,
+      "label": "modbus.a16Outputs"
+    },
+    "discretes": {
+      "count": 16,
+      "source": "input",
+      "invert": false,
+      "label": "modbus.a16Inputs"
+    },
+    "adc": [
+      {
+        "gpio": 36,
+        "register": 2
+      },
+      {
+        "gpio": 34,
+        "register": 3
+      },
+      {
+        "gpio": 35,
+        "register": 4
+      },
+      {
+        "gpio": 39,
+        "register": 5
+      }
+    ],
+    "dac": []
+  },
+  "system": [
+    {
+      "register": 0,
+      "count": 1,
+      "type": "u16",
+      "access": "r",
+      "source": "inputMask",
+      "index": 0,
+      "label": "modbus.a16InputMask"
+    },
+    {
+      "register": 1,
+      "count": 1,
+      "type": "u16",
+      "access": "r",
+      "source": "outputMask",
+      "index": 0,
+      "label": "modbus.a16OutputMask"
+    },
+    {
+      "register": 8,
+      "count": 3,
+      "type": "u16",
+      "access": "r",
+      "source": "firmware",
+      "index": 0,
+      "label": "modbus.sysFirmware"
+    },
+    {
+      "register": 11,
+      "count": 2,
+      "type": "u16",
+      "access": "r",
+      "source": "uptime",
+      "index": 0,
+      "label": "Uptime"
+    },
+    {
+      "register": 13,
+      "count": 1,
+      "type": "u16",
+      "access": "r",
+      "source": "address",
+      "index": 0,
+      "label": "Modbus address"
+    },
+    {
+      "register": 14,
+      "count": 1,
+      "type": "u16",
+      "access": "r",
+      "source": "baud",
+      "index": 0,
+      "label": "Baud rate"
+    },
+    {
+      "register": 15,
+      "count": 1,
+      "type": "u16",
+      "access": "r",
+      "source": "role",
+      "index": 0,
+      "label": "modbus.sysRole"
+    },
+    {
+      "register": 16,
+      "count": 1,
+      "type": "u16",
+      "access": "r",
+      "source": "lastError",
+      "index": 0,
+      "label": "modbus.sysLastError"
+    },
+    {
+      "register": 17,
+      "count": 1,
+      "type": "u16",
+      "access": "r",
+      "source": "requests",
+      "index": 0,
+      "label": "modbus.sysRequests"
+    },
+    {
+      "register": 18,
+      "count": 1,
+      "type": "u16",
+      "access": "r",
+      "source": "errors",
+      "index": 0,
+      "label": "modbus.sysErrors"
+    },
+    {
+      "register": 19,
+      "count": 2,
+      "type": "u16",
+      "access": "r",
+      "source": "rtc",
+      "index": 0,
+      "label": "RTC (Unix time)"
+    }
+  ],
+  "bank": {
+    "start": 100,
+    "count": 128
+  }
+}

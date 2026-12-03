@@ -5,10 +5,11 @@
 #include <stdint.h>
 
 #include "../const/protocol.h"
+#include "../generated/modbusMapConfig.h"
 
-#define MODBUS_TX_PIN RS485_TX_PIN
-#define MODBUS_RX_PIN RS485_RX_PIN
-#define MODBUS_DE_PIN -1
+#define MODBUS_DEFAULT_TX_PIN MODBUS_MAP_DEFAULT_TX
+#define MODBUS_DEFAULT_RX_PIN MODBUS_MAP_DEFAULT_RX
+#define MODBUS_DEFAULT_DE_PIN MODBUS_MAP_DEFAULT_DE
 
 #define MODBUS_ROLE_OFF 0
 #define MODBUS_ROLE_SLAVE 1
@@ -16,7 +17,7 @@
 
 #define MODBUS_DEFAULT_ADDRESS 1
 #define MODBUS_DEFAULT_BAUD 9600
-#define MODBUS_DEFAULT_ROLE MODBUS_ROLE_SLAVE
+#define MODBUS_DEFAULT_ROLE MODBUS_MAP_DEFAULT_ROLE
 
 #define MODBUS_ERR_NONE 0
 #define MODBUS_ERR_CRC 1
@@ -54,12 +55,9 @@
 #define MODBUS_Q_ERROR 2
 #define MODBUS_Q_DISABLED 3
 
-// ModbusPoint.device marker: normal points use a device index (0..devices-1).
-#define MODBUS_DEVICE_SLAVE 0xFF  // slave export point: serves a variable
-
-// Dynamic slave register bank: 100..131. Unmapped addresses read as 0.
-#define MODBUS_SLAVE_ADDR_START 100
-#define MODBUS_SLAVE_REG_COUNT 32
+// Universal register bank. Addresses and size come from map.yaml.
+#define MODBUS_BANK_START MODBUS_MAP_BANK_START
+#define MODBUS_BANK_COUNT MODBUS_MAP_BANK_COUNT
 
 #define MODBUS_ENCODE_MAX_REGS 16
 
@@ -72,6 +70,14 @@ uint16_t modbusCrc16(const uint8_t* data, size_t len);
 void modbusAppendCrc(uint8_t* data, size_t len);
 bool modbusTransmit(const uint8_t* data, size_t len);
 void modbusRequestSend();
+
+// Events (script-guarded; no-op without the script module).
+void modbusEmitRead(uint16_t address, uint16_t count, uint8_t fc);
+void modbusEmitWrite(uint16_t address, uint16_t count, uint8_t fc);
+void modbusEmitError(uint16_t address, uint8_t error);
+
+// Notify the web UI about a bank range change.
+void modbusBankNotify(uint16_t start, uint16_t count, uint8_t quality);
 
 void setupFirstModbus();
 void setupModbus();

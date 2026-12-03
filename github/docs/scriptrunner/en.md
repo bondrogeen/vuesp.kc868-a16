@@ -1,373 +1,207 @@
-# ScriptRunner — Syntax and User Guide
+# ScriptRunner — bytecode scripts
 
-Version: 1.3.0  
-Updated: 2026-08-28
+Version: 6.2.0
+Updated: 2026-11-29
 
+> The only engine: the source is compiled in the browser into a VBC1 container,
+> the firmware verifies it and executes it. The text runner and `scripts.txt`
+> are removed. Format details: [bytecode-v1.md](./bytecode-v1.md).
 
 ## Introduction
 
-ScriptRunner is a script interpreter for ESP8266/ESP32 with cooperative multitasking. Scripts allow controlling ports, variables, events, and external functions.
+ScriptRunner controls ports, variables, events and external device functions.
+Scripts are written in the `/script/` studio, compiled in the browser and stored
+on the device as a single `/www/scripts.bc` pack.
 
+Highlights:
+
+- compilation and diagnostics run in the browser; the MC executes verified bytecode;
+- up to 15 scripts; the script named `boot` starts automatically;
+- `wait()` does not block `loop()`;
+- an error stops only its own script and is reported by `KEY_SCRIPTSTATUS` over WebSocket;
+- the studio can import a source file (`.js`, `.txt`, `.vjs`) and export the current script as `.js`;
+- status is shown by the tab dot, logs open in a separate panel.
 
 ## Basic Rules
 
-### Command Separator
-
-All commands are separated by a semicolon `;`.
-
-    $u0=0;while:$u0<10;log($u0);$u0=$u0+1;wait(1s);end;
-
-### Whitespace
-
-Whitespace is allowed inside expressions (on the right side of assignments, in function arguments, in the ternary operator). It is ignored by the parser.
-
-**Where you can put spaces:**
-- Around operators: `$u0 = 10 + 5`
-- In the ternary operator: `$u0 > 5 ? 100 : 0`
-- In function parameters: `log('Hello', $u0)`
-
-**Where spaces are NOT allowed:**
-- Between commands (commands are separated only by `;`).
-- Inside keywords: `if:`, `while:`, `on(`, `end`, `else`.
-- In time suffixes: `100ms`, `1s` — no space.
-
-**Recommendation:** for brevity and reliability, it is better not to use spaces in scripts.
-
-### Strings
-
-Only single quotes `'` are allowed.
-
-    $s0='Hello World';
-    log('Temperature:',$temp);
-    on('btn');
-
-### Comments
-
-Comments are not supported.
-
+- The syntax is JavaScript-like, but variables are fixed slots.
+- Statements are separated by `;`; line breaks are allowed.
+- Comments: `//` and `/* */`.
+- Strings use single or double quotes with escapes.
+- A script without `on(...)` runs top to bottom; handlers are triggered by events.
 
 ## Variables
 
-| Type | Syntax | Example |
-|------|--------|---------|
-| Unsigned integer | `$uN` | `$u0=255` |
-| Signed integer | `$iN` | `$i0=-10` |
-| Floating point | `$fN` | `$f0=3.14` |
-| String | `$sN` | `$s0='Hello'` |
-| Array | `$aN` | `$a0={1,2,3}` |
-| Port (pin) | `$pN` | `$p14=255` |
+| Slot | Meaning | Available |
+|---|---|---|
+| `$uN` | unsigned integer | 0–9 |
+| `$iN` | signed integer | 0–9 |
+| `$fN` | float | 0–4 |
+| `$sN` | string (up to 31 chars) | 0–1 |
+| `$aN` | array (up to 64 bytes) | 0–4 |
+| `$pN` | GPIO (pin number) | 0–39 |
+| `$eN` | event parameters | 0–3, read-only |
+| `$cN` | `call()` parameters | 0–3, read-only |
 
-`N` — variable number from 0 to 9.
+`$u/$i/$f/$s/$a` are local to the loaded script: the same name in different
+scripts means different variables. `$p` is shared hardware. Local variable
+memory is limited by `script.varPoolBytes` (default 3072 B, minimum 2048 B).
 
-
-## Delays (wait)
-
-    wait(10ms);   // 10 milliseconds
-    wait(100ms);  // 100 milliseconds
-    wait(500ms);  // 500 milliseconds
-    wait(1s);     // 1 second
-    wait(5s);     // 5 seconds
-    wait(1m);     // 1 minute
-    wait(5m);     // 5 minutes
-    wait(1h);     // 1 hour
-    wait(1);      // 1 second (compatibility)
-
-**Important:**
-- Minimum real delay ~10 ms
-- Only integers
-- No spaces between number and suffix
-
+`$name` (for example `$info.firmware`) is a device data variable. Available names and
+types come from `/vm/capabilities` and the device suggestions. `$info.date` is
+writable; the other `info` fields are read-only.
 
 ## Working with Ports
 
-### Write Value
+```js
+$p13 = 255;      // write (0–255 for PWM)
+$u0 = $p13;      // read
+```
 
-    $p2=255;      // Turn on (PWM)
-    $p14=128;     // Half brightness (PWM)
-    $p0=0;        // Turn off
-
-### Fade (Smooth Change)
-
-    fade(14,255,2000);  // Fade to 255 over 2 seconds
-    fade(13,0,1000);    // Fade to 0 over 1 second
-
-Format: `fade(gpio, value, time)`  
-- `gpio` — pin number  
-- `value` — target value (0–255)  
-- `time` — duration in milliseconds
-
-### Read Value
-
-    $u0=$p0;      // Read pin 0 into variable
-    log('Pin0:',$p0);
-
-### Limitations
-
-- INPUT ports (buttons): read-only, generate events
-- OUTPUT ports (LEDs): read and write
-
+The number is the GPIO. Input/output mode comes from the device port settings;
+writing an input does not change its mode.
 
 ## Events
 
-### Event Formats for Buttons
+```js
+on('btn_c', (gpio, value, count) => {
+  log('gpio', gpio, 'value', value, 'count', count);
+});
+```
 
-Events are automatically generated when the state of INPUT ports changes:
+Events: `btn`, `btn_c`, `btn_l`, `btn_r`, `time`, `udp` (`peer, type, size`);
+`modbus` is available when enabled. Prefer named handler parameters:
+`on('btn_c', (gpio, value, count) => { ... })`. They are local to that handler
+and read-only. The low-level `on('btn_c') { ... $e0 ... }` form is still
+supported. `time` passes `hours, minutes` from the device uptime clock.
 
-- `btn` — any change
-- `btn_c` — click
-- `btn_l` — long press (1–2 seconds)
-- `btn_r` — hold > 2 seconds (repeats every 100 ms)
-
-### Event Handler
-
-    on('btn');
-      $p2=255;
-      wait(200ms);
-      $p2=0;
-    end;
-
+The event and function list is generated from `vuesp.config.yaml`:
+`src/generated/scriptManifest.h` is C++, `vue/src/generated/scriptManifest.ts`
+is for the editor; `/vm/capabilities` is authoritative for a running device.
 
 ## Control Structures
 
-### While Loop
+```js
+if ($u0 > 10) {
+  $p13 = 255;
+} else {
+  $p13 = 0;
+}
 
-    $u0=0;
-    while:$u0<10;
-      log($u0);
-      $u0=$u0+1;
-      wait(1s);
-    end;
+while ($u0 < 5) {
+  $u0 = $u0 + 1;
+  if ($u0 == 3) { continue; }
+  if ($u0 == 5) { break; }
+  wait(100ms);
+}
+```
 
-### If / Else
-
-    $u0=5;
-    if:$u0>10;
-      log('Greater');
-    else;
-      log('Less or equal');
-    end;
-
-### Complex Conditions
-
-    if:$u0>=0&&$u0<=10;
-      log('In range');
-    end;
-
-    if:$u0==10||$u0==20;
-      log('Ten or twenty');
-    end;
-
+`wait(10ms | 1s)` pauses only the current script. `return` ends an event handler.
 
 ## Logging (log)
 
-    log('Hello');
-    log('Count:',$u0);
-    log('Pin0=',$p0,'Pin1=',$p1);
-    log($u0,$u1,$u2);
-    log('Temp:',$temp,'Hum:',$hum);
+```js
+log('text', $u0, $s0);
+```
 
-**Features:**
-- Supports multiple parameters separated by commas
-- Automatically adds a space between parameters
-- Strings only in single quotes
-
+Up to 8 arguments. Messages appear in the studio log panel and in the
+`KEY.MESSAGE` WebSocket message.
 
 ## Expressions and Operators
 
-Scripts support full expressions with operators, parentheses, and the ternary conditional operator.
+- arithmetic: `+ - * / %`, unary `-`;
+- bitwise: `& | ^ ~ << >>`;
+- comparisons: `== != < <= > >=`;
+- logical: `&& || !`;
+- ternary: `$u0 > 5 ? 100 : 0`;
+- parentheses and standard precedence.
 
-### Arithmetic Operators
-
-    $u0=10+5;
-    $u1=10-3;
-    $u2=10*3;
-    $u3=10/3;
-    $u4=10%3;    // remainder
-
-### Bitwise Operators
-
-    $u4=10&3;     // AND
-    $u5=10|3;     // OR
-    $u6=10^3;     // XOR
-    $u7=10<<2;    // Shift left
-    $u8=10>>1;    // Shift right
-
-### Comparison Operators
-
-Available in expressions (not only in `if`/`while`):
-
-    $u0=5>3?1:0;          // 1
-    $u1=10==10?100:0;     // 100
-    $u2=$u0!=0?$u0:0;     // 1
-    $u3=(2+3)*4>10?1:0;   // 1
-
-Full list: `==`, `!=`, `<`, `>`, `<=`, `>=`
-
-### Ternary Operator (`? :`)
-
-Conditional operator that selects a value based on a condition.  
-Works **only in expressions** (on the right side of assignments, in function arguments, in `log`).  
-**Does NOT work** in `if` and `while` conditions.
-
-**Syntax:**
-
-    condition ? value_if_true : value_if_false
-
-**Examples:**
-
-    $u0=10>5?100:0;            // $u0=100
-    $u1=$u0>50?$u0*2:$u0/2;
-    $s0=$u0==0?'zero':'non-zero';
-    $p14=$u0>100?255:0;
-    $f0=3.14;
-    $f1=$f0>3.0?6.28:1.57;
-
-    // Nesting with parentheses (supported)
-    $u0=5;
-    $u1=$u0>0?($u0<10?1:2):0;   // $u1=1
-
-    // Grouping complex expressions
-    $u2=(($u0+$u1)*2)>10?100:0;
-
-**Parentheses** `( )` are supported for explicit precedence.
-
-### Unary Negation `!`
-
-Logical NOT. Applies to a number, variable, string, or array. Result is an integer `1` (true) or `0` (false).
-
-**Examples:**
-
-    $u0=0;
-    $u1=!$u0;          // $u1=1
-    $s0='';
-    $u2=!$s0;          // $u2=1 (empty string → false → inversion)
-    $u3=!5;            // 5 → true → inversion → 0
-    $u4=!$u0?100:55;   // $u4=100
-
-**Operator precedence (left to right):**
-1. Unary: `-`, `~`, `!`
-2. Arithmetic: `*`, `/`, `%`, `+`, `-`
-3. Bitwise: `&`, `^`, `|`
-4. Shift: `<<`, `>>`
-5. Comparison: `==`, `!=`, `<`, `>`, `<=`, `>=`
-6. Ternary: `? :`
-
-**Important:** precedence is evaluated strictly left to right. Use parentheses to change the order.
-
+> `&&`/`||` do not short-circuit — both sides are always evaluated.
 
 ## Working with Arrays
 
-    // Initialization
-    $a0={1,2,3,4,5};
+```js
+$a0 = [1, 2, 3];
+$u0 = get($a0, 1);
+set($a0, 1, 9);
+$u1 = len($a0);
+```
 
-    // Array length
-    $u0=len($a0);
-
-    // Read element
-    $u1=get($a0,0);
-
-    // Write element
-    set($a0,2,10);
-
-    // Fill
-    $u0=0;
-    while:$u0<5;
-      set($a0,$u0,$u0*10);
-      $u0=$u0+1;
-    end;
-
+Arrays hold bytes 0–255, up to 64 items. Indexing: `$a0[1]`.
 
 ## Working with Strings
 
-    // Concatenation
-    $s0='Hello ';
-    $s1='World';
-    $s2=$s0+$s1;
+```js
+$s0 = 'hello';
+$u0 = len($s0);
+$u1 = ord($s0);
+$s1 = chr(65);
+```
 
-    // String length
-    $u0=len($s0);
+Strings are concatenated with `+`. A `$sN` variable holds up to 31 characters.
 
-    // Code of first character
-    $u1=ord($s0);    // 'H' -> 72
+## External Functions and Data
 
-    // Character by code
-    $s3=chr(65);     // 65 -> 'A'
+- `fade(gpio, value, time)` — smoothly change PWM/DAC;
+- `udp(peer, value)` — send a value to a device discovered by Vuesp Discovery;
+  `value` may be a string, number or array;
+- `udpData(type)` — UDP packet data;
+- `ds(id)` — data-source record;
+- `dsCount()` — number of data-source records;
+- `input(n)` — A16 input 1–16, `1` means active;
+- `output(n [, value])` — A16 output 1–16, `1` means on; `n=-1` targets all outputs;
+- `mbRead(address, type [, count])` — read a Modbus bank or system register;
+- `mbWrite(address, type, value [, count])` — write a bank cell or master point;
+- `mbWritable(start, count [, enabled])` — allow bank writes;
+- `mbQuality(address)` — master point quality.
 
-
-## External Functions and Variables
-
-    $temp=udp(2);
-    $hum=fade(2,255,1000);
-
-    log('Temp:',$temp);
-    if:$temp>30;
-      log('Too hot!');
-    end;
-
+The authoritative function/event list is `/vm/capabilities`; hint descriptions
+live in the device project's `vue/json/suggestions.json`.
 
 ## Example Scripts
 
-### Blink LED
+```js
+// boot
+log('boot');
+$p13 = 128;
+wait(500ms);
+$p13 = 0;
+```
 
-    $p2=255;wait(500ms);$p2=0;wait(500ms);
+```js
+// button
+on('btn_c', (gpio, value, count) => {
+  log('click', gpio, value, count);
+  $p13 = value ? 255 : 0;
+});
+```
 
-### Counter
+```js
+// chain
+call('display');
+```
 
-    $u0=0;while:$u0<10;log('Count:',$u0);$u0=$u0+1;wait(1s);end;log('Done!');
-
-### Smooth Fade
-
-    $u0=0;
-    while:$u0<5;
-      fade(14,255,1000);
-      wait(1s);
-      fade(14,0,1000);
-      wait(1s);
-      $u0=$u0+1;
-    end;
-
-### Button Toggles LED
-
-    $state=0;
-    on('btn_click');
-      if:$state==0;
-        $state=1;
-        $p2=255;
-        log('ON');
-      else;
-        $state=0;
-        $p2=0;
-        log('OFF');
-      end;
-    end;
-
+`call('name', ...)` starts another saved script; arguments are available as
+`$c0…$c3`. There is no return value and recursion is forbidden.
 
 ## Limitations
 
-- Maximum script length: 256 characters
-- Maximum simultaneous scripts: 15
-- Minimum delay: ~10 ms
-- No spaces outside expressions (spaces allowed inside expressions)
-- Only single quotes `'`
-- No fractional numbers in `wait()`
-- No comments
-
+- up to 15 saved scripts, 6 RAM cache slots by default (`VBC_CACHE_SLOTS`);
+- up to 512 bytes per script container by default (`VBC_MAX_CODE_BYTES`; profiles 256/512/1024);
+- stack up to 64 values;
+- up to 4 `call()` arguments, call depth 4;
+- 32 instructions or 300 µs per script per pass, 3 ms total budget;
+- script names: lowercase, 1–15 characters.
 
 ## Quick Reference
 
-| Construct | Example |
-|-----------|---------|
-| Separator | `;` |
-| Strings | `'text'` |
-| Spaces | allowed inside expressions |
-| Variables | `$u0`, `$i0`, `$f0`, `$s0`, `$a0` |
-| Delay | `wait(100ms)`, `wait(1s)`, `wait(1m)`, `wait(1h)` |
-| Loop | `while:condition; ... end;` |
-| Condition | `if:condition; ... else; ... end;` |
-| Event | `on('name'); ... end;` |
-| Log | `log(param1, param2, ...)` |
-| Ports | `$p13` |
-| Fade | `fade(gpio, value, time)` |
-| Ternary operator | `condition?true:false` |
-| Parentheses in expressions | `($u0+$u1)*2` |
-| Unary negation | `!$u0` |
+```js
+$u0 = 0;                    // variable
+$p13 = 255;                 // GPIO
+$s0 = 'ok';
+log($s0, $u0);
+if ($u0 > 0) { ... } else { ... }
+while ($u0 < 5) { $u0 = $u0 + 1; wait(100ms); }
+on('btn_c', (gpio, value, count) => { log(gpio, value, count); });
+call('other');
+```

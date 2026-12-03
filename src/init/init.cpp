@@ -1,9 +1,11 @@
 #include "./init.h"
 
+#include <string.h>
+
 #if defined(ARDUINO_ESP32C3_DEV)
 #include "esp_wifi.h"
 #endif
-#if defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
+#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
 #include <ETH.h>
 #endif
 
@@ -38,11 +40,11 @@ Settings settings = {
     DEF_ETH_DNS};
 
 void initEthernet() {
-#if defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
+#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
   if (!settings.ethEnabled) return;
   ETH.begin(ETH_ADDR, ETH_POWER_PIN, ETH_MDC_PIN, ETH_MDIO_PIN, ETH_TYPE, ETH_CLK_MODE);
   if (settings.ethDhcp) {
-    // Zero address explicitly starts the DHCP client on ESP32 Arduino.
+    // A zero address explicitly starts the DHCP client on ESP32 Arduino.
     ETH.config(IPAddress(0, 0, 0, 0), IPAddress(0, 0, 0, 0), IPAddress(0, 0, 0, 0));
   } else {
     ETH.config(IPAddress(settings.ethIp), IPAddress(settings.ethGateway), IPAddress(settings.ethSubnet),
@@ -52,14 +54,16 @@ void initEthernet() {
 }
 
 void updateEthernetInfo(Info* info) {
-#if defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
+#if VUESP_ETHERNET && defined(ESP32) && !defined(ARDUINO_ESP32C3_DEV)
   const bool up = settings.ethEnabled && ETH.linkUp();
   info->ethernet = up ? 1 : 0;
   info->ethSpeed = up ? (uint8_t)ETH.linkSpeed() : 0;
   const IPAddress ip = up ? ETH.localIP() : IPAddress(0, 0, 0, 0);
   for (uint8_t i = 0; i < 4; i++) info->ethIp[i] = ip[i];
 #else
-  (void)info;
+  info->ethernet = 0;
+  info->ethSpeed = 0;
+  memset(info->ethIp, 0, sizeof(info->ethIp));
 #endif
 }
 

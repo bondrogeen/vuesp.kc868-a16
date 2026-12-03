@@ -25,12 +25,12 @@
     "path": "/device/storage/"
   },
   {
-    "name": "menu.gpio",
+    "name": "GPIO",
     "icon": "gpio",
     "path": "/device/gpio/"
   },
   {
-    "name": "menu.modbus",
+    "name": "Modbus",
     "icon": "plug",
     "path": "/device/modbus/"
   }

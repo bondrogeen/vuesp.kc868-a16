@@ -11,9 +11,9 @@
 #include "../const/index.h"
 
 void initWiFi();
-void loopWiFi(uint32_t now);
 void initEthernet();
 void updateEthernetInfo(Info* info);
+void loopWiFi(uint32_t now);
 void reboot();
 extern Settings settings;
 extern Info infoFS;

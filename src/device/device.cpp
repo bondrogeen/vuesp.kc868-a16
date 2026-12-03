@@ -1,12 +1,15 @@
 #include "./device.h"
 
 #include "../config/ConfigStore.h"
+#include "../const/features.h"
+#if VUESP_SCRIPT
+#include "../data/DataSchema.h"
+#include "../diag/diag.h"
+#include "../files/files.h"
 #include "../init/init.h"
-#include "../tasks/tasks.h"
-#include "../webserver/webserver.h"
+#include "../runner/bytecode/BytecodeService.h"
+#endif
 
-#define DEVICE_INPUT_COUNT 16
-#define DEVICE_OUTPUT_COUNT 16
 #define DEVICE_EVENT_INTERVAL_MS 50
 #define DEVICE_INPUT_FALLBACK_MS 1000
 #define DEVICE_ADC_INTERVAL_MS 1000
@@ -16,6 +19,7 @@ Buffer myBuffer = {KEY_BUFFER};
 // input/output are logical masks: bit=1 means input active / output on.
 Device device = {KEY_DEVICE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "text"};
 uint32_t lastTimeDevice = 0;
+uint32_t lastTimeInfo = 0;
 static uint32_t lastEventPoll = 0;
 static uint32_t lastInputRead = 0;
 static uint32_t lastAdcPoll = 0;
@@ -34,6 +38,10 @@ struct InputState {
 static InputState inputStates[DEVICE_INPUT_COUNT];
 
 static const uint8_t adcGpios[4] = {GPIO_ADC1, GPIO_ADC2, GPIO_ADC3, GPIO_ADC4};
+
+// Function ids come from vuesp.config.yaml (script.functions).
+static constexpr uint8_t kFunctionInput = 6;
+static constexpr uint8_t kFunctionOutput = 7;
 
 static bool pcfRead(uint8_t address, uint8_t& value) {
   Wire.requestFrom(address, (uint8_t)1);
@@ -104,19 +112,26 @@ static void readAdc() {
 }
 
 static void inputEvent(uint8_t index, uint8_t type, uint8_t value, uint8_t count) {
+#if VUESP_SCRIPT
   switch (type) {
     case EVENT_CLICK:
-      scriptRunner.emitEvent("port_c", 3, (int32_t)index, (int32_t)value, (int32_t)count);
+      bytecodeService.vm().emitEvent("port_c", 3, (int32_t)index, (int32_t)value, (int32_t)count);
       break;
     case EVENT_LONG_PRESS:
-      scriptRunner.emitEvent("port_l", 2, (int32_t)index, (int32_t)value);
+      bytecodeService.vm().emitEvent("port_l", 2, (int32_t)index, (int32_t)value);
       break;
     case EVENT_REPEAT:
-      scriptRunner.emitEvent("port_r", 2, (int32_t)index, (int32_t)value);
+      bytecodeService.vm().emitEvent("port_r", 2, (int32_t)index, (int32_t)value);
       break;
     default:
       break;
   }
+#else
+  (void)index;
+  (void)type;
+  (void)value;
+  (void)count;
+#endif
 }
 
 static bool readInputs(uint32_t now) {
@@ -162,111 +177,13 @@ static void processInputEvents(uint32_t now) {
   }
 }
 
-static char displayBuffer[64] = "5";
-
-bool dataProvider(const char* id, DataKind kind, DataValue& value, bool write) {
-#if VUESP_LOG_LEVEL >= 3
-  Serial.print(id);
-  Serial.print(write ? "WRITE" : "READ");
-  Serial.print(" kind=");
-  Serial.println(kind);
-#endif
-
-  if (strcmp(id, "$display") == 0) {
-    if (write) {
-      if (kind == KIND_STRING) {
-        char buf[65];
-        uint8_t len = value.stringVal.len;
-        if (len > 64) len = 64;
-        strncpy(buf, (char*)value.stringVal.data, len);
-        buf[len] = '\0';
-        strcpy(displayBuffer, buf);
-#if VUESP_LOG_LEVEL >= 3
-        Serial.print("DISPLAY: ");
-        Serial.println(buf);
-#endif
-      } else if (kind == KIND_INT) {
-        snprintf(displayBuffer, sizeof(displayBuffer), "%d", value.intVal);
-#if VUESP_LOG_LEVEL >= 3
-        Serial.print("DISPLAY: ");
-        Serial.println(value.intVal);
-#endif
-      } else if (kind == KIND_UINT) {
-        snprintf(displayBuffer, sizeof(displayBuffer), "%u", value.uintVal);
-#if VUESP_LOG_LEVEL >= 3
-        Serial.print("DISPLAY: ");
-        Serial.println(value.uintVal);
-#endif
-      } else if (kind == KIND_FLOAT) {
-        snprintf(displayBuffer, sizeof(displayBuffer), "%.2f", value.floatVal);
-#if VUESP_LOG_LEVEL >= 3
-        Serial.print("DISPLAY: ");
-        Serial.println(value.floatVal);
-#endif
-      }
-      return true;
-    } else {
-      if (kind == KIND_STRING) {
-        value.stringVal.data = (uint8_t*)displayBuffer;
-        value.stringVal.len = strlen(displayBuffer);
-      } else if (kind == KIND_INT) {
-        value.intVal = atoi(displayBuffer);
-      } else if (kind == KIND_UINT) {
-        value.uintVal = (uint32_t)atoi(displayBuffer);
-      } else if (kind == KIND_FLOAT) {
-        value.floatVal = atof(displayBuffer);
-      }
-      return true;
-    }
-  }
-  return false;
-}
-
-bool httpHandler(uint8_t paramCount, const Value* params, Value& result, void* userData) {
-  if (paramCount < 2) return false;
-
-  const char* method = params[0].stringVal.data;
-  const char* url = params[1].stringVal.data;
-  const int32_t count = params[2].intVal;
-  const uint32_t num = params[3].uintVal;
-
-  const uint8_t* data = params[4].arrayVal.data;
-  uint8_t len = params[4].arrayVal.len;
-
-#if VUESP_LOG_LEVEL >= 3
-  for (uint8_t i = 0; i < len; i++) {
-    Serial.print(data[i]);
-  }
-
-  Serial.println("method");
-  Serial.println(method);
-  Serial.println(url);
-  Serial.println(count);
-  Serial.println(num);
-#else
-  (void)data;
-  (void)len;
-  (void)method;
-  (void)url;
-  (void)count;
-  (void)num;
-#endif
-
-  result.type = VAL_INT;
-  result.intVal = 200;
-  return true;
-}
-
-
 void deviceGPIO(Port* port, uint8_t type) {
-#if VUESP_LOG_LEVEL >= 2
-  Serial.printf("gpio:%d, value:%d, event:%d\n", port->gpio, port->value, type);
-#else
   (void)port;
   (void)type;
-#endif
 }
 
+#if VUESP_SCRIPT
+// input(n) — n: 1..16. Returns the logical opto state: 1 means active.
 bool inputHandler(uint8_t paramCount, const Value* params, Value& result, void* userData) {
   (void)userData;
   if (paramCount != 1) return false;
@@ -277,15 +194,30 @@ bool inputHandler(uint8_t paramCount, const Value* params, Value& result, void* 
   return true;
 }
 
+// output(n[, state]) — n: 1..16. 1 turns the MOSFET output on.
 bool outputHandler(uint8_t paramCount, const Value* params, Value& result, void* userData) {
   (void)userData;
   if (paramCount < 1) return false;
+
+  // output(-1, value) applies to all 16 outputs; output(-1) reads their mask.
+  if (params[0].type == VAL_INT && params[0].intVal == -1) {
+    if (paramCount >= 2) {
+      if (params[1].uintVal) device.output = 0xFFFF;
+      else device.output = 0;
+      setOutput();
+      onSendDevice();
+    }
+    result.type = VAL_UINT;
+    result.uintVal = device.output;
+    return true;
+  }
+
   const uint32_t pin = params[0].uintVal;
   if (pin < 1 || pin > DEVICE_OUTPUT_COUNT) return false;
 
   if (paramCount >= 2) {
-    if (params[1].uintVal) bitSet(device.output, pin - 1);
-    else bitClear(device.output, pin - 1);
+    if (params[1].uintVal) bitSet(device.output, (uint8_t)(pin - 1));
+    else bitClear(device.output, (uint8_t)(pin - 1));
     setOutput();
     onSendDevice();
   }
@@ -294,12 +226,15 @@ bool outputHandler(uint8_t paramCount, const Value* params, Value& result, void*
   result.uintVal = (device.output >> (pin - 1)) & 1;
   return true;
 }
+#endif
 
 void setupDevice() {
-  scriptRunner.setDataProvider(dataProvider);
-  scriptRunner.registerFunction("http", httpHandler);
-  scriptRunner.registerFunction("input", inputHandler);
-  scriptRunner.registerFunction("output", outputHandler);
+#if VUESP_SCRIPT
+  bytecodeService.addData("device", &device, kDeviceFields, kDeviceFieldCount);
+  bytecodeService.addData("info", &infoFS, kInfoFields, kInfoFieldCount);
+  bytecodeService.vm().registerFunction(kFunctionInput, inputHandler);
+  bytecodeService.vm().registerFunction(kFunctionOutput, outputHandler);
+#endif
 
   Wire.begin(GPIO_SDA, GPIO_SCL);
   pinMode(PCF_INT_PIN, INPUT_PULLUP);
@@ -357,6 +292,15 @@ void loopDevice(uint32_t now) {
     getOutput();
     onSendDevice();
   }
+
+#if VUESP_SCRIPT
+  // Scripts read info directly from RAM, so refresh it even without a UI.
+  if (now - lastTimeInfo > 5000) {
+    lastTimeInfo = now;
+    getInfo(&infoFS);
+    diagFillInfo(infoFS);
+  }
+#endif
 
   if (tasks[KEY_BUFFER]) {
     wsSendAll((uint8_t*)&myBuffer, sizeof(myBuffer));

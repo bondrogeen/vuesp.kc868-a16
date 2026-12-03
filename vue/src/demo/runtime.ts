@@ -84,7 +84,6 @@ export const installDemoRuntime = (): void => {
 	const data = __DEMO_DATA__;
 	const dashboardJson = data.dashboardJson;
 	let blocksJson = sessionStorage.getItem('vuesp.demo.blocks') ?? JSON.stringify({ v: 1, b: [] });
-	const scriptsTxt = data.scriptsTxt;
 	const firmwareVersion = data.firmwareVersion;
 	const versionLabel = firmwareVersion.join('.');
 
@@ -159,6 +158,7 @@ export const installDemoRuntime = (): void => {
 			usedBytes: 214 * 1024,
 			id: 0xda129b,
 			uptime: 4 * 3600 + 45 * 60 + 19,
+			date: Math.floor(Date.now() / 1000),
 			name: 'VUESP-DEMO',
 			board: 1,
 			freeHeap: 148 * 1024,
@@ -175,6 +175,9 @@ export const installDemoRuntime = (): void => {
 			peers: 1,
 			wifi: 1,
 			diagnostics: 0,
+			ethernet: 0,
+			ethSpeed: 0,
+			ethIp: [0, 0, 0, 0],
 		},
 		settings: {
 			wifiDhcp: 1,
@@ -193,6 +196,12 @@ export const installDemoRuntime = (): void => {
 			wifiPass: '',
 			authLogin: 'admin',
 			authPass: '',
+			ethEnabled: 0,
+			ethDhcp: 1,
+			ethIp: [192, 168, 1, 13],
+			ethSubnet: [255, 255, 255, 0],
+			ethGateway: [192, 168, 1, 1],
+			ethDns: [8, 8, 8, 8],
 		},
 		device: {
 			key: 0,
@@ -211,8 +220,8 @@ export const installDemoRuntime = (): void => {
 			data: Array.from({ length: 256 }, (_, index) => Math.round(24 + 4 * Math.sin(index / 9))),
 		},
 		dallas: [
-			{ command: 0, subCommand: 0, address: [0x28, 0xaa, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66], temp: 23.4 },
-			{ command: 1, subCommand: 0, address: [0x28, 0xbb, 0x11, 0x22, 0x33, 0x44, 0x55, 0x77], temp: 18.7 },
+			{ command: 0, index: 0, gpio: 32, address: [0x28, 0xaa, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66], temp: 23.4 },
+			{ command: 1, index: 1, gpio: 32, address: [0x28, 0xbb, 0x11, 0x22, 0x33, 0x44, 0x55, 0x77], temp: 18.7 },
 		],
 		ports: new Map<number, Record<string, unknown>>([
 			[2, buildPort(2, { mode: PORT.INPUT_PULLUP, value: 1, interrupt: 2, isButton: 1 })],
@@ -233,13 +242,11 @@ export const installDemoRuntime = (): void => {
 				{ isDir: 1, isFile: 0, size: 0, name: 'tmp' },
 				{ isDir: 1, isFile: 0, size: 0, name: 'docs' },
 				{ isDir: 0, isFile: 1, size: 2048, name: 'config.json' },
-				{ isDir: 0, isFile: 1, size: 65536, name: 'scripts.txt' },
 			],
 			'/www': [
 				{ isDir: 1, isFile: 0, size: 0, name: 'assets' },
 				{ isDir: 0, isFile: 1, size: 1352, name: 'index.html' },
 				{ isDir: 0, isFile: 1, size: 5383, name: 'default.json' },
-				{ isDir: 0, isFile: 1, size: 65536, name: 'scripts.txt' },
 				{ isDir: 0, isFile: 1, size: 1150, name: 'favicon.ico' },
 			],
 			'/www/assets': [
@@ -397,11 +404,10 @@ export const installDemoRuntime = (): void => {
 			const file = url.searchParams.get('file') ?? '';
 			if (file === '/tmp/dashboard.json') return textResponse(dashboardJson, 'application/json; charset=utf-8');
 			if (file === '/tmp/blocks.json') return textResponse(blocksJson, 'application/json; charset=utf-8');
-			if (file === '/www/scripts.txt') return textResponse(scriptsTxt);
 			if (file === '/tmp/gpio.bin') return textResponse('');
 			return new Response('Not found', { status: 404 });
 		}
-		if (path.endsWith('/cmd') || path.endsWith('/update')) return jsonResponse({ state: 1 });
+		if (path.endsWith('/update')) return jsonResponse({ state: 1 });
 		return nativeFetch(input, init);
 	};
 

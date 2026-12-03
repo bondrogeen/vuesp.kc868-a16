@@ -32,6 +32,9 @@ dist/
 # Build artifacts that must not be committed
 *.tsbuildinfo
 src/tests/test_runner
+src/tests/test_bytecode
+src/tests/test_bytecode_pack
+src/tests/test_data
 
 # OS
 .DS_Store

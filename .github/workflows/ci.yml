@@ -36,6 +36,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Data schema check
+        run: npm run data-schema:check
+
       - name: Type check
         run: npm run typecheck
 
@@ -64,6 +67,9 @@ jobs:
       matrix:
         platform:
           - esp32
+          - esp32-c3-devkitm-1
+          - esp8266
+          - pico32
 
     steps:
       - name: Checkout code
@@ -129,8 +135,24 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-  scriptrunner:
-    name: ScriptRunner - Unit Tests
+      # Compile-only check for the optional Ethernet module. The module is off
+      # in the default config; build flags override the generated values.
+      - name: Build firmware with Ethernet
+        if: matrix.platform == 'esp32'
+        env:
+          PLATFORMIO_BUILD_FLAGS: >-
+            -DVUESP_LOG_LEVEL=0
+            -DVUESP_ETHERNET=1
+            -DETH_TYPE=ETH_PHY_LAN8720
+            -DETH_ADDR=0
+            -DETH_MDC_PIN=23
+            -DETH_MDIO_PIN=18
+            -DETH_POWER_PIN=-1
+            -DETH_CLK_MODE=ETH_CLOCK_GPIO17_OUT
+        run: pio run -e esp32
+
+  bytecode:
+    name: Bytecode ScriptRunner - Unit Tests
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -145,16 +167,75 @@ jobs:
 
       - name: Build tests (${{ matrix.compiler }})
         working-directory: src/tests
-        run: ${{ matrix.compiler }} -std=c++11 -DVUESP_LOG_LEVEL=3 -I../src -o test_runner test_runner.cpp arduino_stub.cpp ../runner/ScriptRunner.cpp
+        run: >-
+          ${{ matrix.compiler }} -std=c++11 -DVUESP_LOG_LEVEL=3 -I../src -I.
+          -o test_bytecode test_bytecode.cpp arduino_stub.cpp
+          ../runner/bytecode/BytecodeFormat.cpp
+          ../runner/bytecode/BytecodeInstruction.cpp
+          ../runner/bytecode/BytecodeVerifier.cpp
+          ../runner/bytecode/BytecodeVM.cpp
 
       - name: Run tests (${{ matrix.compiler }})
         working-directory: src/tests
-        run: ./test_runner
+        run: ./test_bytecode
+
+      - name: Build pack tests (${{ matrix.compiler }})
+        working-directory: src/tests
+        run: >-
+          ${{ matrix.compiler }} -std=c++11 -DVUESP_LOG_LEVEL=3 -I../src -I.
+          -o test_bytecode_pack test_bytecode_pack.cpp
+          ../runner/bytecode/BytecodeFormat.cpp
+          ../runner/bytecode/BytecodePack.cpp
+
+      - name: Run pack tests (${{ matrix.compiler }})
+        working-directory: src/tests
+        run: ./test_bytecode_pack
+
+      - name: Build data registry tests (${{ matrix.compiler }})
+        working-directory: src/tests
+        run: >-
+          ${{ matrix.compiler }} -std=c++11 -DVUESP_LOG_LEVEL=3 -I../src -I.
+          -o test_data test_data.cpp ../data/DataRegistry.cpp
+
+      - name: Run data registry tests (${{ matrix.compiler }})
+        working-directory: src/tests
+        run: ./test_data
+
+  script-compiler:
+    name: Script Compiler - TS Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vue/package-lock.json
+
+      - name: Install dependencies
+        working-directory: vue
+        run: npm ci --no-audit --no-fund
+
+      - name: Run compiler tests
+        working-directory: vue
+        run: npm run test:script
+
+      - name: Check default scripts
+        run: npm --prefix vue run default-scripts:check
+
+      - name: Check bytecode fixtures are up to date
+        run: |
+          node scripts/generators/bytecode-vectors.mjs
+          git diff --exit-code src/tests/fixtures/bytecode_vectors.h
 
   release:
     name: Release firmware
     runs-on: ubuntu-latest
-    needs: [backend, scriptrunner]
+    needs: [backend, bytecode, script-compiler]
     permissions:
       contents: write
     if: |

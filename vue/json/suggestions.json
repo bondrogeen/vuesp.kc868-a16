@@ -1,50 +1,64 @@
 [
   {
+    "label": "udp",
+    "type": "func",
+    "insert": "udp(${0}, ${1})",
+    "detail": "udp(peer:number, value:string | number | array) => ok:number",
+    "description": "Send UDP data."
+  },
+  {
+    "label": "udp",
+    "type": "event",
+    "detail": "UDP packet from a peer<br>$e0=peer:number<br>$e1=type:number (0 text, 1 int, 2 uint, 3 float, 4 bytes)<br>$e2=size:number"
+  },
+  {
+    "label": "ds",
+    "type": "func",
+    "insert": "ds(${0})",
+    "detail": "ds(id:string | number) => temperature:float",
+    "description": "Dallas temperature."
+  },
+  {
+    "label": "dsCount",
+    "type": "func",
+    "insert": "dsCount()",
+    "detail": "dsCount() => count:uint",
+    "description": "Dallas sensor count."
+  },
+  {
+    "label": "udpData",
+    "type": "func",
+    "insert": "udpData(${0})",
+    "detail": "udpData(type:number) => any",
+    "description": "Read UDP payload."
+  },
+  {
     "label": "input",
     "type": "func",
     "insert": "input(${0})",
-    "detail": "input(pin:number) => value:number",
-    "description": "Read a logical input state (pin 1–16). 1 means active."
+    "detail": "input(n:number) => value:uint",
+    "description": "Read opto input 1–16 (1 = active)."
   },
   {
     "label": "output",
     "type": "func",
     "insert": "output(${0}, ${1})",
-    "detail": "output(pin:number, value?:number) => value:number",
-    "description": "Read or write a MOSFET output (pin 1–16). 1 turns the output on, 0 turns it off."
-  },
-  {
-    "label": "var",
-    "type": "func",
-    "insert": "var('${0}')",
-    "detail": "var(id:string) => value:number | string<br>var(id:string, value:number | string) => ok:number",
-    "description": "Read or write a Modbus variable. Writing updates the value and, for master/local sources, the point."
-  },
-  {
-    "label": "modbus",
-    "type": "func",
-    "insert": "modbus('${0}', '${1}')",
-    "detail": "modbus(device:string | number, point:string | number) => value:number<br>modbus(device:string | number, point:string | number, value:number | string) => ok:number",
-    "description": "Read or write a Modbus profile point directly. Device and point accept an ID or a numeric Modbus address; use the ID when addresses repeat."
+    "detail": "output(n:number, value?:number) => value:uint",
+    "description": "Read/write MOSFET output 1–16; n=-1 targets all outputs."
   },
   {
     "label": "port_c",
     "type": "event",
-    "detail": "click on IN1–IN16<br>$e0=input index:number (0–15)<br>$e1=value:number<br>$e2=count:number"
+    "detail": "Input click<br>$e0=index:number (0–15)<br>$e1=value:number<br>$e2=count:number"
   },
   {
     "label": "port_l",
     "type": "event",
-    "detail": "long press on IN1–IN16<br>$e0=input index:number (0–15)<br>$e1=value:number"
+    "detail": "Input long press<br>$e0=index:number (0–15)<br>$e1=value:number"
   },
   {
     "label": "port_r",
     "type": "event",
-    "detail": "repeat while held on IN1–IN16<br>$e0=input index:number (0–15)<br>$e1=value:number"
-  },
-  {
-    "label": "modbus",
-    "type": "event",
-    "detail": "a Modbus master variable changed<br>read it with var(id:string)"
+    "detail": "Input hold repeat<br>$e0=index:number (0–15)<br>$e1=value:number"
   }
 ]

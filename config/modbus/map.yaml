@@ -1,0 +1,36 @@
+# KC868-A16: 16 opto inputs and 16 MOSFET outputs behind PCF8574, RS485.
+# Generated: src/generated/modbusMap.h and vue/src/generated/modbusMap.json.
+version: 1
+
+hardware:
+  # Fresh configs start as a Modbus slave; the role can be switched in the UI.
+  role: slave
+  # MAX13487EESA with automatic direction: no DE pin.
+  rx: 16
+  tx: 13
+  de: -1
+  coils:
+    count: 16
+    source: output
+    invert: false
+    label: modbus.a16Outputs
+  discretes:
+    count: 16
+    source: input
+    invert: false
+    label: modbus.a16Inputs
+  adc:
+    - { gpio: 36, register: 2 }
+    - { gpio: 34, register: 3 }
+    - { gpio: 35, register: 4 }
+    - { gpio: 39, register: 5 }
+  dac: []
+  system:
+    - { register: 0, source: inputMask, label: modbus.a16InputMask }
+    - { register: 1, source: outputMask, label: modbus.a16OutputMask }
+
+# Universal register bank shared by slave and master. Raw 16-bit cells;
+# value types live in scripts (DEF_MB_*) and master points.
+bank:
+  start: 100
+  count: 128
