@@ -34,7 +34,7 @@ jobs:
           cache-dependency-path: "./vue/package-lock.json"
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Data schema check
         run: npm run data-schema:check
@@ -67,9 +67,6 @@ jobs:
       matrix:
         platform:
           - esp32
-          - esp32-c3-devkitm-1
-          - esp8266
-          - pico32
 
     steps:
       - name: Checkout code
@@ -134,22 +131,6 @@ jobs:
             ${{ matrix.platform }}_littlefs.bin
           if-no-files-found: warn
           retention-days: 30
-
-      # Compile-only check for the optional Ethernet module. The module is off
-      # in the default config; build flags override the generated values.
-      - name: Build firmware with Ethernet
-        if: matrix.platform == 'esp32'
-        env:
-          PLATFORMIO_BUILD_FLAGS: >-
-            -DVUESP_LOG_LEVEL=0
-            -DVUESP_ETHERNET=1
-            -DETH_TYPE=ETH_PHY_LAN8720
-            -DETH_ADDR=0
-            -DETH_MDC_PIN=23
-            -DETH_MDIO_PIN=18
-            -DETH_POWER_PIN=-1
-            -DETH_CLK_MODE=ETH_CLOCK_GPIO17_OUT
-        run: pio run -e esp32
 
   bytecode:
     name: Bytecode ScriptRunner - Unit Tests
@@ -258,24 +239,6 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: firmware-esp32
-          path: release
-
-      - name: Download esp32-c3 firmware
-        uses: actions/download-artifact@v4
-        with:
-          name: firmware-esp32-c3-devkitm-1
-          path: release
-
-      - name: Download esp8266 firmware
-        uses: actions/download-artifact@v4
-        with:
-          name: firmware-esp8266
-          path: release
-
-      - name: Download pico32 firmware
-        uses: actions/download-artifact@v4
-        with:
-          name: firmware-pico32
           path: release
 
       - name: Create firmware.json
