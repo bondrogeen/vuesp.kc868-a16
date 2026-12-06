@@ -7,7 +7,7 @@ export const VUESP_CONFIG = {
     "name": "vuesp.kc868-a16",
     "board": "esp32",
     "buildProfile": "standard",
-    "firmwareVersion": "6.0.0",
+    "firmwareVersion": "6.8.0",
     "deviceName": "vuesp.kc868-a16"
   },
   "features": {
@@ -164,6 +164,17 @@ export const VUESP_CONFIG = {
         ],
         "params": 2,
         "description": "button hold repeat",
+        "requires": null
+      },
+      {
+        "id": 5,
+        "name": "port",
+        "args": [
+          "gpio",
+          "value"
+        ],
+        "params": 2,
+        "description": "input state",
         "requires": null
       },
       {

@@ -10,7 +10,7 @@ project:
   board: esp32
   buildProfile: standard
   # firmwareVersion/deviceName feed the generated [common] section and build flags.
-  firmwareVersion: "6.0.0"
+  firmwareVersion: "6.8.0"
   deviceName: "vuesp.kc868-a16"
 
 features:
@@ -128,6 +128,10 @@ script:
       name: btn_r
       args: [gpio, value]
       description: button hold repeat
+    - id: 5
+      name: port
+      args: [gpio, value]
+      description: input state
     - id: 6
       name: time
       args: [hours, minutes]

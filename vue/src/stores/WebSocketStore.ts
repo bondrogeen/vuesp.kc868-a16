@@ -38,7 +38,7 @@ const initialState = (): IWebSocketStore => ({
       ethSpeed: 0,
       ethIp: [0, 0, 0, 0],
     },
-    device: { command: 0, input: 0, output: 0, analog: 0, adc1: 0, adc2: 0, adc3: 0, adc4: 0, now: 0, list: 0, message: '' },
+    device: { command: 0, input: 0, output: 0, analog: 0, adc1: 0, adc2: 0, adc3: 0, adc4: 0, now: 0, list: 0, message: '', inputButtons: 0 },
     serialport: {
       command: 0,
       status: 0,

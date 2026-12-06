@@ -1,4 +1,5 @@
 #include "./device.h"
+#include "./input.h"
 
 #include "../config/ConfigStore.h"
 #include "../const/features.h"
@@ -17,7 +18,7 @@
 Buffer myBuffer = {KEY_BUFFER};
 
 // input/output are logical masks: bit=1 means input active / output on.
-Device device = {KEY_DEVICE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "text"};
+Device device = {KEY_DEVICE, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "text", 0};
 uint32_t lastTimeDevice = 0;
 uint32_t lastTimeInfo = 0;
 static uint32_t lastEventPoll = 0;
@@ -26,14 +27,6 @@ static uint32_t lastAdcPoll = 0;
 static uint8_t rawInputLow = 0xFF;
 static uint8_t rawInputHigh = 0xFF;
 static volatile bool pcfIrq = false;
-
-struct InputState {
-  uint8_t value;
-  uint8_t valueOld;
-  uint8_t count;
-  uint8_t isPressed;
-  uint32_t pressStart;
-};
 
 static InputState inputStates[DEVICE_INPUT_COUNT];
 
@@ -61,9 +54,21 @@ static void IRAM_ATTR pcfIsr() { pcfIrq = true; }
 void onWsEventDevice(void* arg, uint8_t* data, size_t len, uint32_t clientId, uint8_t task) {
   (void)clientId;
   AwsFrameInfo* info = (AwsFrameInfo*)arg;
-  if (task == KEY_DEVICE && info->len == sizeof(device) && len >= sizeof(device)) {
-    memcpy(&device, data, sizeof(device));
+  if (task != KEY_DEVICE || info->len != sizeof(device) || len < sizeof(device)) return;
+
+  Device incoming;
+  memcpy(&incoming, data, sizeof(device));
+
+  if (incoming.command == CMD_INPUTS) {
+    device.inputButtons = incoming.inputButtons;
+    device.command = CMD_INPUTS;
+    return;
   }
+
+  // A blank KEY_DEVICE request must not reset the input button mask.
+  const uint32_t inputButtons = device.inputButtons;
+  memcpy(&device, data, sizeof(device));
+  device.inputButtons = inputButtons;
 }
 
 void onSendDevice() {
@@ -78,9 +83,9 @@ void getInput() {
   if (pcfRead(PCF_INPUT_HIGH, high)) rawInputHigh = high;
   else high = rawInputHigh;
 
-  // PCF8574 inputs are pulled low by the optocoupler. Store the logical
-  // active state so the UI, ScriptRunner and Modbus agree on bit=1=ON.
-  device.input = (uint16_t)(~(uint16_t)(low | ((uint16_t)high << 8)));
+  // PCF8574 inputs are pulled low by the optocoupler. Keep the raw PCF
+  // value; 0 means the input is active.
+  device.input = (uint16_t)(low | ((uint16_t)high << 8));
 }
 
 void getOutput() {
@@ -137,44 +142,17 @@ static void inputEvent(uint8_t index, uint8_t type, uint8_t value, uint8_t count
 static bool readInputs(uint32_t now) {
   const uint16_t previous = device.input;
   getInput();
-  const uint16_t changed = (uint16_t)(previous ^ device.input);
-  if (!changed) return false;
+  if (previous == device.input) return false;
 
   for (uint8_t i = 0; i < DEVICE_INPUT_COUNT; i++) {
-    if ((changed & (1u << i)) == 0) continue;
-    InputState& state = inputStates[i];
-    const uint8_t value = (uint8_t)((device.input >> i) & 1);
-    state.isPressed = value;
-    if (value) {
-      state.count++;
-      state.pressStart = now;
-    }
-    state.valueOld = state.value;
-    state.value = value;
+    const uint8_t raw = (uint8_t)((device.input >> i) & 1u);
+    if (!updateInputState(inputStates[i], raw, now)) continue;
+
+#if VUESP_SCRIPT
+    bytecodeService.vm().emitEvent("port", 2, (int32_t)i, (int32_t)raw);
+#endif
   }
   return true;
-}
-
-static void processInputEvents(uint32_t now) {
-  for (uint8_t i = 0; i < DEVICE_INPUT_COUNT; i++) {
-    InputState& state = inputStates[i];
-    const uint32_t elapsed = now - state.pressStart;
-
-    if (elapsed > REPEAT_START_TIME) {
-      if (state.isPressed && state.count == 1) inputEvent(i, EVENT_REPEAT, state.value, state.count);
-      else if (!state.isPressed) state.count = 0;
-    } else if (elapsed > LONG_PRESS_TIME) {
-      if (!state.isPressed && state.count == 1) {
-        inputEvent(i, EVENT_LONG_PRESS, state.value, state.count);
-        state.count = 0;
-      }
-    } else if (elapsed > CLICK_WINDOW) {
-      if (!state.isPressed && state.count) {
-        inputEvent(i, EVENT_CLICK, state.value, state.count);
-        state.count = 0;
-      }
-    }
-  }
 }
 
 void deviceGPIO(Port* port, uint8_t type) {
@@ -183,7 +161,7 @@ void deviceGPIO(Port* port, uint8_t type) {
 }
 
 #if VUESP_SCRIPT
-// input(n) — n: 1..16. Returns the logical opto state: 1 means active.
+// input(n) — n: 1..16. Returns the raw PCF level: 0 means active.
 bool inputHandler(uint8_t paramCount, const Value* params, Value& result, void* userData) {
   (void)userData;
   if (paramCount != 1) return false;
@@ -244,8 +222,8 @@ void setupDevice() {
   getInput();
 
   for (uint8_t i = 0; i < DEVICE_INPUT_COUNT; i++) {
-    const uint8_t value = (uint8_t)((device.input >> i) & 1);
-    inputStates[i] = {value, value, 0, 0, 0};
+    initInputState(inputStates[i], (uint8_t)((device.input >> i) & 1u));
+    inputStates[i].isButton = (device.inputButtons >> i) & 1u;
   }
   readAdc();
 }
@@ -266,7 +244,7 @@ void setupFirstDevice() {
 void loopDevice(uint32_t now) {
   if (now - lastEventPoll >= DEVICE_EVENT_INTERVAL_MS) {
     lastEventPoll = now;
-    processInputEvents(now);
+    processInputEvents(inputStates, DEVICE_INPUT_COUNT, now, inputEvent);
   }
 
   // The PCF8574 nINT line wakes this read. The 1 s fallback keeps the inputs
@@ -308,7 +286,16 @@ void loopDevice(uint32_t now) {
   }
 
   if (tasks[KEY_DEVICE]) {
-    if (device.command == CMD_SET) {
+    if (device.command == CMD_INPUTS) {
+      applyInputButtons(inputStates, DEVICE_INPUT_COUNT, device.inputButtons);
+      const TConfigStatus status =
+          configStore.write("device", &device, sizeof(device), CONFIG_DEVICE_VERSION);
+#if VUESP_LOG_LEVEL >= 1
+      if (status != TConfigStatus::Ok) {
+        Serial.printf("[config] device write: %d\n", (int)status);
+      }
+#endif
+    } else if (device.command == CMD_SET) {
       setOutput();
     } else if (device.command == CMD_SAVE) {
       const TConfigStatus status =

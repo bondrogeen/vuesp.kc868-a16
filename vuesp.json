@@ -27,12 +27,15 @@
     "rs485"
   ],
   "firmware": {
-    "version": "6.0.0",
+    "version": "6.8.0",
     "board": "esp32"
   },
   "links": {
     "docs": "https://github.com/bondrogeen/vuesp.kc868-a16/blob/master/DOCS.md"
   },
   "license": "MIT",
-  "ownerVerify": "vuesp-verify-e8fc9f5038082b29e31b49a506006869"
+  "ownerVerify": "vuesp-verify-e8fc9f5038082b29e31b49a506006869",
+  "template": {
+    "commit": "5938d4aaab4ecc1f0b12bf15fff5bdd337e677dd"
+  }
 }

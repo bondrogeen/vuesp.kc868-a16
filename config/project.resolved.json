@@ -4,7 +4,7 @@
     "name": "vuesp.kc868-a16",
     "board": "esp32",
     "buildProfile": "standard",
-    "firmwareVersion": "6.0.0",
+    "firmwareVersion": "6.8.0",
     "deviceName": "vuesp.kc868-a16",
     "defaultEnv": "esp32"
   },

@@ -7,10 +7,9 @@
 #include "../modbus/board.h"
 #include "./device.h"
 
-// KC868-A16: 16 opto inputs and 16 MOSFET outputs behind PCF8574. The device
-// masks are already logical (bit=1 means active/on), so the Modbus map uses
-// invert: false for both coils and discretes.
-bool modbusBoardReadInput(uint16_t index) { return bitRead(device.input, index); }
+// KC868-A16: 16 opto inputs and 16 MOSFET outputs behind PCF8574. The input
+// mask is raw PCF (0 = active), so logical Modbus coils/discretes are inverted.
+bool modbusBoardReadInput(uint16_t index) { return !bitRead(device.input, index); }
 
 bool modbusBoardReadOutput(uint16_t index) { return bitRead(device.output, index); }
 

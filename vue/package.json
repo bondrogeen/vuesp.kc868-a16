@@ -1,6 +1,6 @@
 {
   "name": "vuesp.kc868-a16",
-  "version": "6.0.0",
+  "version": "6.8.0",
   "description": "vuesp.kc868-a16-new — Vuesp project with a local web interface",
   "homepage": "https://vuesp.ru",
   "license": "MIT",
@@ -63,7 +63,7 @@
     "tailwindcss": "4.1.13",
     "vue": "3.5.45",
     "vue-router": "4.5.1",
-    "vuesp-components": "6.2.6",
+    "vuesp-components": "6.4.0",
     "vuesp-struct": "^2.0.1"
   },
   "devDependencies": {

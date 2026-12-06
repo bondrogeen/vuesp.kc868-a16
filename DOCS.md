@@ -1,6 +1,6 @@
 # KC868-A16 — 16 входов, 16 MOSFET-выходов, Ethernet и Modbus
 
-**Коротко:** `vuesp.kc868-a16` — прошивка Vuesp **6.0.0** для платы **KinCony KC868-A16** на ESP32-WROOM-32. 16 оптоизолированных входов и 16 MOSFET-выходов подключены через PCF8574 по I2C, 4 аналоговых входа читаются напрямую. Есть Ethernet LAN8720, RS485 с Modbus RTU, разъёмы 433 МГц и локальный веб-интерфейс.
+**Коротко:** `vuesp.kc868-a16` — прошивка Vuesp **6.8.0** для платы **KinCony KC868-A16** на ESP32-WROOM-32. 16 оптоизолированных входов и 16 MOSFET-выходов подключены через PCF8574 по I2C, 4 аналоговых входа читаются напрямую. Есть Ethernet LAN8720, RS485 с Modbus RTU, разъёмы 433 МГц и локальный веб-интерфейс.
 
 ## Фото платы
 
@@ -61,7 +61,7 @@ KC868-A16 — промышленный контроллер KinCony на ESP32-W
 | OUT1–OUT8 | — | `0x24` | выходы 1–8 |
 | OUT9–OUT16 | — | `0x25` | выходы 9–16 |
 
-Порядок `0x21`/`0x22` и полярность зависят от ревизии. В прошивке входы и выходы хранятся как логические маски, где `1` = активен/включён; наружу PCF8574 работает активным низким уровнем. Внешние I2C-устройства не должны занимать адреса `0x21`, `0x22`, `0x24`, `0x25`.
+Порядок `0x21`/`0x22` и полярность зависят от ревизии. В прошивке `device.input` хранит сырой PCF (0 = активен), `device.output` — логическую маску (1 = включён); наружу PCF8574 работает активным низким уровнем. Внешние I2C-устройства не должны занимать адреса `0x21`, `0x22`, `0x24`, `0x25`.
 
 ### Аналоговые входы
 
@@ -243,6 +243,7 @@ while ($u0 < 15) {
 | `btn_c` | `gpio, value, count` | клик по GPIO-кнопке |
 | `btn_l` | `gpio, value` | длинное нажатие GPIO-кнопки |
 | `btn_r` | `gpio, value` | удержание GPIO-кнопки |
+| `port` | `index, value` | вход PCF8574 изменился; `value` сырой (0 = активен) |
 | `port_c` | `index, value, count` | клик по входу PCF8574, `index` 0–15 |
 | `port_l` | `index, value` | длинное нажатие входа PCF8574 |
 | `port_r` | `index, value` | удержание входа PCF8574 |
@@ -253,10 +254,16 @@ while ($u0 < 15) {
 | `modbus_error` | `address, error` | ошибка master-опроса |
 
 ```js
+on('port', (index, value) => {
+  log('state', index, value); // 0 = active
+});
+
 on('port_c', (index, value, count) => {
   log('click', index, value, count);
 });
 ```
+
+`port` работает всегда; `port_c/port_l/port_r` — только в режиме «Кнопка». Режим входа переключается на странице GPIO → «Входы» и применяется сразу.
 
 Старый вид `on('port_c') { ... $e0 ... }` тоже работает: `$e0…$e3` — нижний уровень аргументов.
 
@@ -264,7 +271,7 @@ on('port_c', (index, value, count) => {
 
 | Функция | Описание |
 | --- | --- |
-| `input(n)` | вход 1–16, возвращает `1` для активного |
+| `input(n)` | вход 1–16, сырой PCF: `0` = активен |
 | `output(n [, value])` | выход 1–16; без значения — чтение, с значением — запись; `n=-1` — все выходы |
 | `mbRead(address, type [, count])` | чтение банка или system-регистра Modbus |
 | `mbWrite(address, type, value [, count])` | запись банка или master-точки |
@@ -319,7 +326,11 @@ call('slave_a16');
 
 ```js
 // IN1..IN16 events. Click toggles the matching output, long press toggles all.
-// Inputs are active high in the device mask (1 = active).
+// Inputs are raw PCF: 0 = active. Button gestures require "Button" mode.
+
+on('port', (pin, value) => {
+  log('state', pin, value);
+});
 
 on('port_c', (pin) => {
   $u0 = output(pin + 1);
@@ -355,7 +366,7 @@ on('time', (hours, minutes) => {
   $u1 = 1;
   $u2 = 1;
   while ($u1 <= 16) {
-    if (input($u1)) { $u0 = $u0 + $u2; }
+    if (!input($u1)) { $u0 = $u0 + $u2; }
     $u1 = $u1 + 1;
     $u2 = $u2 * 2;
   }
@@ -368,7 +379,7 @@ on('modbus_read', (address, count, fc) => {
   $u1 = 1;
   $u2 = 1;
   while ($u1 <= 16) {
-    if (input($u1)) { $u0 = $u0 + $u2; }
+    if (!input($u1)) { $u0 = $u0 + $u2; }
     $u1 = $u1 + 1;
     $u2 = $u2 * 2;
   }
@@ -420,7 +431,7 @@ on('modbus_write', (address, count, fc) => {
 **Прочитать вход и записать в лог:**
 
 ```js
-if (input(1)) {
+if (!input(1)) {
   log('IN1 active');
 }
 ```
@@ -452,7 +463,7 @@ log('AI1', $u0);
 **Опубликовать значение в банк для master-а:**
 
 ```js
-mbWrite(150, DEF_MB_U16, input(1) + input(2) * 2);
+mbWrite(150, DEF_MB_U16, (!input(1)) + (!input(2)) * 2);
 ```
 
 **Прочитать значение, записанное master-ом:**

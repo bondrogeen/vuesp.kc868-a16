@@ -47,6 +47,11 @@
     "description": "Read/write MOSFET output 1–16; n=-1 targets all outputs."
   },
   {
+    "label": "port",
+    "type": "event",
+    "detail": "Input state change<br>$e0=index:number (0–15)<br>$e1=value:number (0 = active)"
+  },
+  {
     "label": "port_c",
     "type": "event",
     "detail": "Input click<br>$e0=index:number (0–15)<br>$e1=value:number<br>$e2=count:number"

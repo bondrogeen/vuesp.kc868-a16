@@ -10,7 +10,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 1)",
+    "get": "(a & 1 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -24,7 +24,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 2)",
+    "get": "(a & 2 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -38,7 +38,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 4)",
+    "get": "(a & 4 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -52,7 +52,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 8)",
+    "get": "(a & 8 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -66,7 +66,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 16)",
+    "get": "(a & 16 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -80,7 +80,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 32)",
+    "get": "(a & 32 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -94,7 +94,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 64)",
+    "get": "(a & 64 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -108,7 +108,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 128)",
+    "get": "(a & 128 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -122,7 +122,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 256)",
+    "get": "(a & 256 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -136,7 +136,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 512)",
+    "get": "(a & 512 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -150,7 +150,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 1024)",
+    "get": "(a & 1024 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -164,7 +164,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 2048)",
+    "get": "(a & 2048 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -178,7 +178,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 4096)",
+    "get": "(a & 4096 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -192,7 +192,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 8192)",
+    "get": "(a & 8192 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -206,7 +206,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 16384)",
+    "get": "(a & 16384 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {
@@ -220,7 +220,7 @@
     "args": [
       "device.input"
     ],
-    "get": "(a & 32768)",
+    "get": "(a & 32768 ? 0 : 1)",
     "getTo": "v ? 'ON' : 'OFF'"
   },
   {

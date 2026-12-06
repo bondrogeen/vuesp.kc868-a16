@@ -1,5 +1,9 @@
 // IN1..IN16 events. Click toggles the matching output, long press toggles all.
-// Inputs are active high in the device mask (1 = active).
+// Inputs are raw PCF: 0 = active. Button gestures require "Button" mode.
+
+on('port', (pin, value) => {
+  log('state', pin, value);
+});
 
 on('port_c', (pin) => {
   $u0 = output(pin + 1);
